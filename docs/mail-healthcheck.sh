@@ -4,7 +4,8 @@
 # (3) Warteschlange. Alarm per Mail an ALERT_TO (geht über den ausgehenden Brevo-Weg).
 # Zustand: /var/lib/mail-healthcheck/state  |  Test: MAILCHECK_FORCE_ALARM=1 ./mail-healthcheck.sh
 set -u
-ALERT_TO="mbeck7@me.com, b.kubitza@gmail.com"   # mehrere Empfänger mit Komma trennen
+ALERT_TO="mbeck7@me.com, b.kubitza@gmail.com"   # Alarm und Entwarnung; mehrere Empfänger mit Komma trennen
+HEARTBEAT_TO="mbeck7@me.com"                      # wöchentliches Lebenszeichen nur an die Administration
 CANARY="monitor@naturkindergarten-diessen.de"   # eigenes Testpostfach (Testmails werden wieder gelöscht)
 ALERT_FROM="it@naturkindergarten-diessen.de"
 DOMAIN_RE='naturkindergarten-diessen\.de'
@@ -51,9 +52,10 @@ fi
 [ "${MAILCHECK_FORCE_ALARM:-0}" = 1 ] && problems+=("TESTALARM (manuell ausgelöst, kein echter Fehler).")
 
 now=$(date +%s); last=$(cat "$STATE/last_alert" 2>/dev/null || echo 0)
-send() {  # $1 Betreff, $2 Text
-  printf 'Subject: %s\nFrom: %s\nTo: %s\nContent-Type: text/plain; charset=UTF-8\n\n%s\n' "$1" "$ALERT_FROM" "$ALERT_TO" "$2" \
-    | docker exec -i "$P" sendmail -f "$ALERT_FROM" $(echo "$ALERT_TO" | tr ',' ' ')
+send() {  # $1 Betreff, $2 Text, $3 Empfänger (Standard: ALERT_TO)
+  local to="${3:-$ALERT_TO}"
+  printf 'Subject: %s\nFrom: %s\nTo: %s\nContent-Type: text/plain; charset=UTF-8\n\n%s\n' "$1" "$ALERT_FROM" "$to" "$2" \
+    | docker exec -i "$P" sendmail -f "$ALERT_FROM" $(echo "$to" | tr ',' ' ')
 }
 if [ ${#problems[@]} -gt 0 ]; then
   if [ $((now-last)) -ge $REALERT ] || [ "${MAILCHECK_FORCE_ALARM:-0}" = 1 ]; then
@@ -77,7 +79,7 @@ else
   # Wöchentliches Lebenszeichen: bleibt es aus, ist der Check selbst ausgefallen
   hb=$(cat "$STATE/last_heartbeat" 2>/dev/null || echo 0)
   if [ $((now-hb)) -ge $HEARTBEAT ]; then
-    send "[KitaCloud] Mail-Check läuft" "Wöchentliches Lebenszeichen: Der Mail-Check läuft und alle Prüfungen sind in Ordnung ($(date '+%F %T')). Bleibt diese Mail länger als eine Woche aus, ist der Check selbst ausgefallen (Cron /etc/cron.d/mail-healthcheck, Skript /usr/local/bin/mail-healthcheck.sh, Log /var/log/mail-healthcheck.log)." \
+    send "[KitaCloud] Mail-Check läuft" "Wöchentliches Lebenszeichen: Der Mail-Check läuft und alle Prüfungen sind in Ordnung ($(date '+%F %T')). Bleibt diese Mail länger als eine Woche aus, ist der Check selbst ausgefallen (Cron /etc/cron.d/mail-healthcheck, Skript /usr/local/bin/mail-healthcheck.sh, Log /var/log/mail-healthcheck.log)." "$HEARTBEAT_TO" \
       && echo "$now" > "$STATE/last_heartbeat"
   fi
   echo OK
