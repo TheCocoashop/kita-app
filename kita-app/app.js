@@ -29,6 +29,7 @@ const routes = [
   [/^kontakte\/(.+)$/, viewKontakt],
 ];
 
+let chatDraft = ''; // Vorschlagstext fürs Chat-Eingabefeld (z. B. „Zu „Waffelrezept“: “)
 let refreshTimer = null; // Chat-Aktualisierung, wird bei jedem Seitenwechsel beendet
 
 window.addEventListener('hashchange', render);
@@ -374,7 +375,16 @@ async function viewAnkuendigung(id) {
   show(a.title, `
     ${a.image ? `<img class="ank-img" src="${esc(api.ankImage(a.id, a.updated))}" alt="">` : ''}
     <article class="page">${markdown(a.text)}</article>
-    ${a.buttons.map((b, i) => `<a class="btn${i ? ' secondary' : ''} add" href="${esc(b.href)}"${b.href.startsWith('#') ? '' : ' target="_blank" rel="noopener"'}>${esc(b.label)}</a>`).join('')}`);
+    ${a.buttons.map((b, i) => `<a class="btn${i ? ' secondary' : ''} add" href="${esc(b.href)}"${b.href.startsWith('#') ? '' : ' target="_blank" rel="noopener"'}>${esc(b.label)}</a>`).join('')}
+    <button type="button" class="btn secondary add" id="talk-about" style="width:100%">💬 Im Eltern-Chat dazu schreiben</button>`);
+  document.getElementById('talk-about').addEventListener('click', async (ev) => {
+    ev.target.disabled = true;
+    try {
+      const chat = (await api.chats()).find((c) => /eltern/i.test(c.name));
+      if (chat) { chatDraft = `Zu „${a.title}“: `; location.hash = '#/chat/' + encodeURIComponent(chat.token); return; }
+    } catch {}
+    location.hash = '#/chat';
+  });
   $view.querySelector('.ank-img')?.addEventListener('click', (ev) => {
     const lb = document.createElement('div');
     lb.className = 'lightbox';
@@ -1006,6 +1016,7 @@ async function viewChat(token) {
       $ctx.innerHTML = `<span class="ctx-text">${editing ? 'Nachricht bearbeiten' : 'Antwort an ' + esc(m.me ? 'dich' : m.who) + ': ' + esc(stripMd(m.text).slice(0, 60))}</span><button type="button" class="ctx-x" aria-label="Abbrechen">✕</button>`;
     }
   };
+  if (chatDraft) { $form.text.value = chatDraft; chatDraft = ''; $form.text.focus(); }
   $ctx.addEventListener('click', (ev) => {
     if (!ev.target.closest('.ctx-x')) return;
     if (editing) $form.text.value = '';

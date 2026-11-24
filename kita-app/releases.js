@@ -3,6 +3,12 @@
 // nextcloud/kitaapp/appinfo/info.xml angleichen.
 const RELEASES = [
   {
+    version: '1.9.3', date: '2026-11-24',
+    notes: [
+      'Meldungen: Unter jeder Meldung gibt es jetzt „Im Eltern-Chat dazu schreiben“. Der Knopf öffnet den Chat und schreibt den Titel der Meldung schon ins Eingabefeld.',
+    ],
+  },
+  {
     version: '1.9.2', date: '2026-11-23',
     notes: [
       'Die Rückblick-Mail enthält jetzt den ganzen Text. Wer die App nicht öffnen mag, kann alles in der Mail lesen. Der Knopf „Im Handbuch ansehen“ bleibt.',
