@@ -39,6 +39,7 @@ dependency-free JavaScript front end). German UI. AGPL-3.0. Issues and pull requ
 | Meldungen | Hinweise auf der Startseite, optional per Mail | eigene Einstellungen |
 | Wochenrückblick | Tagebuch mit Titelbild und Mail an die Eltern | Collectives, Mail |
 | Abwesenheit | Eltern melden ihr Kind ab, das Team sieht die Tagesliste | eigene Tabelle |
+| Ideen-Board | Ideen einreichen, anonym abstimmen, kommentieren, Status verfolgen | eigene Tabellen |
 | Suche | Lupe durchsucht Handbuch und Elternliste | – |
 
 Die App speichert fast nichts selbst. Alle Daten bleiben in der eigenen Nextcloud. Es gibt keine Cloud-Dienste von Dritten
@@ -85,6 +86,9 @@ Wie wir den Umstieg angehen, welche Hürden es gibt und was uns hilft, steht im 
 - Standardwerte für Gruppen und Kalender orientieren sich an unserem Aufbau (z. B. Gruppe „Team-Kita“). Alle sind per `occ config:app:set` änderbar.
 
 ## Mitmachen
+
+Die [ROADMAP.md](ROADMAP.md) zeigt, was gerade ansteht. Zum Ausprobieren braucht man nur die Demo, keinen Server und keine echten Daten.
+Mitentwickelnde bekommen nie Zugang zu unserem Server oder zu Daten von Kindern (siehe [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 - Fehler und Wünsche als [Issue](../../issues) melden. Bitte keine echten Namen, Kinderdaten oder Zugangsdaten posten.
 - Verbesserungen als Pull Request. Kurz beschreiben, was sich ändert und warum.

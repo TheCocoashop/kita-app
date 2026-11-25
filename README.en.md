@@ -33,6 +33,7 @@ AGPL-3.0 so that other initiatives can use and improve it. Contributions are ver
 | Announcements | Notices on the start page, optional mail | own settings |
 | Weekly digest | Diary with cover photo and a mail to all parents | Collectives, mail |
 | Absence reports | Parents report a child as absent, staff see a daily list | own table |
+| Ideas board | Submit ideas, vote anonymously, comment, follow status | own tables |
 | Search | One search box for handbook and parent list | none |
 
 The app stores almost nothing itself. All data stays in your own Nextcloud, there are no third-party cloud services
@@ -76,7 +77,7 @@ is configured through app settings, not in the code.
 ## Contributing
 
 Open an [issue](../../issues) for bugs and ideas (please never paste real names, children's data or credentials),
-or send a pull request with a short explanation. See [CONTRIBUTING.md](CONTRIBUTING.md) (German).
+or send a pull request with a short explanation. The [ROADMAP.md](ROADMAP.md) (German) shows what is planned. Contributors never get access to our server or to children's data: use the demo (invented data) or your own test Nextcloud. See [CONTRIBUTING.md](CONTRIBUTING.md) (German).
 Security problems: use "Report a vulnerability" on the Security tab.
 
 ## License
