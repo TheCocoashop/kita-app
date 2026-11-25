@@ -3,6 +3,12 @@
 // nextcloud/kitaapp/appinfo/info.xml angleichen.
 const RELEASES = [
   {
+    version: '2.0.0', date: '2026-11-25',
+    notes: [
+      'Neu: Ideen. Auf der Startseite gibt es „Ideen für die KitaCloud“. Dort könnt ihr Ideen einreichen, mit drei Stimmen für die wichtigsten abstimmen (anonym) und kommentieren. Ihr seht, was geprüft, geplant oder schon umgesetzt ist.',
+    ],
+  },
+  {
     version: '1.9.3', date: '2026-11-24',
     notes: [
       'Meldungen: Unter jeder Meldung gibt es jetzt „Im Eltern-Chat dazu schreiben“. Der Knopf öffnet den Chat und schreibt den Titel der Meldung schon ins Eingabefeld.',

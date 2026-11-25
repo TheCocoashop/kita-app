@@ -22,6 +22,9 @@ const routes = [
   [/^abwesend$/, viewAbwesend],
   [/^abwesend\/pruefen$/, viewAbwesendPruefen],
   [/^rueckblick$/, viewRueckblick],
+  [/^ideen$/, viewIdeen],
+  [/^ideen\/neu$/, viewIdeeNeu],
+  [/^ideen\/(\d+)$/, viewIdee],
   [/^neu$/, viewNeu],
   [/^handbuch$/, viewHandbuch],
   [/^handbuch\/(.+)$/, viewSeite],
@@ -73,8 +76,8 @@ function errorBox(text, err) {
 // ---------- Start ----------
 async function viewStart() {
   show('KiTa', '<p class="empty">Lädt …</p>');
-  const [me, events, chats, polls, tagebuch, ankPage, putzState, diaryState, absenceState] = await Promise.allSettled([
-    api.me(), api.upcomingEvents(3), api.chats(), api.polls(), api.tagebuch(), api.ankList(), api.putz(), api.diary(), api.absence(),
+  const [me, events, chats, polls, tagebuch, ankPage, putzState, diaryState, absenceState, ideasState] = await Promise.allSettled([
+    api.me(), api.upcomingEvents(3), api.chats(), api.polls(), api.tagebuch(), api.ankList(), api.putz(), api.diary(), api.absence(), api.ideas(),
   ]);
   const val = (r, fallback) => (r.status === 'fulfilled' ? r.value : fallback);
   const user = val(me, { displayName: '' });
@@ -88,6 +91,7 @@ async function viewStart() {
   const putzCurrent = val(putzState, { current: null }).current;
   const canDiary = val(diaryState, { canWrite: false }).canWrite;
   const abs = val(absenceState, { enabled: false });
+  const ideasInfo = val(ideasState, { enabled: false });
   const putzIn = user.putzdienst ? daysUntil(user.putzdienst) : null;
 
   show('KiTa', `
@@ -104,6 +108,8 @@ async function viewStart() {
     ${ank.map(ankuendigungCard).join('')}
 
     ${absenceCard(abs)}
+
+    ${ideasCard(ideasInfo)}
 
     ${installCard()}
 
@@ -511,6 +517,146 @@ async function viewMeldungForm(id) {
       alert(e.message);
       btn.disabled = false;
     }
+  });
+}
+
+// ---------- Ideen-Board ----------
+function ideasCard(st) {
+  if (!st.enabled) return '';
+  const open = st.ideas.filter((i) => i.open).length;
+  return `<a class="card" href="#/ideen">
+    <h3>💡 Ideen für die KitaCloud</h3>
+    <div class="meta">${open ? `${open} offene Idee${open > 1 ? 'n' : ''}. ` : 'Noch keine Ideen. '}Du hast ${st.votesLeft} von ${st.maxVotes} Stimmen übrig.</div>
+    <span class="more">Mitmachen ›</span></a>`;
+}
+
+const ideaPill = (i) => `<span class="pill ${i.status === 'done' ? 'ok' : i.status === 'declined' ? 'off' : ''}">${esc(i.statusLabel)}</span>`;
+const ideaDate = (t) => fmtDate(new Date(t * 1000), { day: 'numeric', month: 'short', year: 'numeric' });
+
+async function viewIdeen() {
+  show('Ideen', '<p class="empty">Lädt …</p>');
+  renderIdeen(await api.ideas());
+}
+
+function renderIdeen(st) {
+  if (!st.enabled) return show('Ideen', '<p class="empty">Dieser Bereich ist noch nicht freigeschaltet.</p>');
+  const open = st.ideas.filter((i) => i.open).sort((a, b) => b.votes - a.votes || b.created - a.created);
+  const done = st.ideas.filter((i) => i.status === 'done');
+  const declined = st.ideas.filter((i) => i.status === 'declined');
+  const row = (i) => `<div class="row idea" data-id="${i.id}">
+      ${i.open ? `<button type="button" class="vote ${i.voted ? 'on' : ''}" aria-label="${i.voted ? 'Stimme zurücknehmen' : 'Dafür stimmen'}" aria-pressed="${i.voted}">▲<b>${i.votes}</b></button>` : `<span class="vote static">▲<b>${i.votes}</b></span>`}
+      <a class="grow" href="#/ideen/${i.id}">
+        <div class="title">${esc(i.title)}</div>
+        <div class="meta">${ideaPill(i)}${i.comments ? ` · 💬 ${i.comments}` : ''}</div>
+      </a><span class="chev">›</span></div>`;
+  const list = (items) => `<div class="list">${items.map(row).join('')}</div>`;
+  show('Ideen', `
+    <p class="meta">Was fehlt dir, was könnte besser werden? Hier sammeln wir Ideen für die KitaCloud und die KiTa-App. Du hast <b>${st.maxVotes} Stimmen</b> für Ideen, die dir am wichtigsten sind (noch ${st.votesLeft} übrig). Stimmen sind anonym, Ideen und Kommentare tragen deinen Namen.</p>
+    <a class="btn add" href="#/ideen/neu">＋ Neue Idee</a>
+    ${open.length ? `<h2 class="section">Offene Ideen</h2>${list(open)}` : '<p class="empty">Noch keine offenen Ideen. Die erste darfst du einreichen.</p>'}
+    ${done.length ? `<h2 class="section">Umgesetzt</h2>${list(done)}` : ''}
+    ${declined.length ? `<details class="more-box"><summary>Abgelehnt (${declined.length})</summary>${list(declined)}</details>` : ''}`);
+  $view.querySelectorAll('.idea .vote:not(.static)').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { renderIdeen(await api.ideaVote(b.closest('[data-id]').dataset.id)); } catch (e) { alert(e.message); b.disabled = false; }
+  }));
+}
+
+async function viewIdeeNeu() {
+  const st = await api.ideas();
+  if (!st.enabled) return show('Neue Idee', '<p class="empty">Dieser Bereich ist noch nicht freigeschaltet.</p>');
+  show('Neue Idee', `
+    <form class="form" id="idea-form">
+      <label>Titel<input name="title" required minlength="4" maxlength="100" placeholder="z. B. Kommentare unter Meldungen" autocomplete="off"></label>
+      <label>Beschreibung (freiwillig)<textarea name="body" rows="7" maxlength="1000" placeholder="Was fehlt dir? Was würde es leichter machen?"></textarea></label>
+      <button class="btn" type="submit">Idee einreichen</button>
+      <p class="meta">Deine Idee ist mit deinem Namen sichtbar. Bitte schreib nichts über einzelne Kinder oder Familien hinein.</p>
+    </form>`);
+  const form = document.getElementById('idea-form');
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      const r = await submitting(form, () => api.ideaCreate({ title: form.elements.title.value.trim(), body: form.elements.body.value.trim() }), 'Die Idee konnte nicht gespeichert werden.');
+      location.hash = '#/ideen/' + r.id;
+    } catch {}
+  });
+}
+
+async function viewIdee(id) {
+  show('Idee', '<p class="empty">Lädt …</p>');
+  const st = await api.ideas();
+  if (!st.enabled) return show('Idee', '<p class="empty">Dieser Bereich ist noch nicht freigeschaltet.</p>');
+  let idea;
+  try { idea = await api.idea(id); } catch (e) { return show('Idee', `<p class="empty">${esc(e.message)}</p>`); }
+  renderIdee(idea, st);
+}
+
+function renderIdee(i, st) {
+  const comments = i.comments.map((c) => `<div class="row comment" data-cid="${c.id}"><div class="grow">
+      <div class="meta"><b>${esc(c.who)}</b> · ${esc(ideaDate(c.created))}${c.reported ? ' · <span class="pill off">gemeldet</span>' : ''}</div>
+      <div class="cbody">${esc(c.body).replace(/\n/g, '<br>')}</div>
+      <div class="meta cacts">${c.mine || st.canModerate ? '<button type="button" class="linkbtn" data-del>Löschen</button>' : ''}${!c.mine ? ' <button type="button" class="linkbtn" data-report>Melden</button>' : ''}</div>
+    </div></div>`).join('');
+  const manage = st.canManage ? `
+    <h2 class="section">Status setzen</h2>
+    <form class="form" id="status-form">
+      <label>Status<select name="status">${Object.entries(st.statuses).map(([k, v]) => `<option value="${k}" ${k === i.status ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+      <label>Begründung oder Hinweis (bei „Abgelehnt“ nötig)<input name="note" maxlength="255" value="${esc(i.note || '')}" placeholder="z. B. kommt mit Version 2.1"></label>
+      <button class="btn" type="submit">Speichern</button>
+    </form>` : '';
+  const canDelete = st.canManage || (i.mine && i.status === 'new');
+  show('Idee', `
+    <h2 class="idea-title">${esc(i.title)}</h2>
+    <p class="meta">${esc(i.who)} · ${esc(ideaDate(i.created))} · ${ideaPill(i)}</p>
+    ${i.note ? `<div class="card highlight"><div class="meta"><b>${esc(i.statusLabel)}:</b> ${esc(i.note)}</div></div>` : ''}
+    ${i.body ? `<p class="idea-body">${esc(i.body).replace(/\n/g, '<br>')}</p>` : ''}
+    ${i.open ? `<button type="button" class="btn ${i.voted ? '' : 'secondary'} add" id="idea-vote" style="width:100%">${i.voted ? '▲ Du hast dafür gestimmt (zurücknehmen)' : '▲ Dafür stimmen'} · ${i.votes}</button>
+      <p class="meta" style="margin-top:-6px">Du hast noch ${st.votesLeft} von ${st.maxVotes} Stimmen.</p>` : `<p class="meta">${i.votes} Stimme${i.votes === 1 ? '' : 'n'}</p>`}
+    <h2 class="section">Kommentare (${i.comments.length})</h2>
+    ${i.comments.length ? `<div class="list">${comments}</div>` : '<p class="meta">Noch keine Kommentare.</p>'}
+    ${i.open ? `<form class="form" id="comment-form">
+      <label>Dein Kommentar<textarea name="body" rows="3" maxlength="500" required placeholder="Was denkst du dazu?"></textarea></label>
+      <button class="btn" type="submit">Kommentieren</button>
+      <p class="meta">Mit deinem Namen sichtbar. Wir bleiben freundlich. Unpassendes kannst du mit „Melden“ anzeigen.</p>
+    </form>` : '<p class="meta">Diese Idee ist abgeschlossen. Neue Gedanken dazu gern als neue Idee.</p>'}
+    ${manage}
+    ${canDelete ? '<button type="button" class="linkbtn danger" id="idea-del">Idee löschen</button>' : ''}`);
+
+  const reload = async () => { renderIdee(await api.idea(i.id), await api.ideas()); };
+  document.getElementById('idea-vote')?.addEventListener('click', async (ev) => {
+    ev.target.disabled = true;
+    try { await api.ideaVote(i.id); await reload(); } catch (e) { alert(e.message); ev.target.disabled = false; }
+  });
+  const cf = document.getElementById('comment-form');
+  cf?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      const next = await submitting(cf, () => api.ideaComment(i.id, cf.elements.body.value.trim()), 'Der Kommentar konnte nicht gespeichert werden.');
+      renderIdee(next, st);
+    } catch {}
+  });
+  $view.querySelectorAll('.comment').forEach((row) => {
+    const cid = row.dataset.cid;
+    row.querySelector('[data-del]')?.addEventListener('click', async () => {
+      if (!confirm('Diesen Kommentar löschen?')) return;
+      try { await api.ideaCommentDelete(cid); await reload(); } catch (e) { alert(e.message); }
+    });
+    row.querySelector('[data-report]')?.addEventListener('click', async (ev) => {
+      if (!confirm('Diesen Kommentar dem Team melden?')) return;
+      try { await api.ideaCommentReport(cid); ev.target.textContent = 'Gemeldet'; ev.target.disabled = true; } catch (e) { alert(e.message); }
+    });
+  });
+  const sf = document.getElementById('status-form');
+  sf?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      const next = await submitting(sf, () => api.ideaStatus(i.id, sf.elements.status.value, sf.elements.note.value.trim()), 'Der Status konnte nicht gespeichert werden.');
+      renderIdee(next, await api.ideas());
+    } catch {}
+  });
+  document.getElementById('idea-del')?.addEventListener('click', async () => {
+    if (!confirm('Diese Idee mit allen Stimmen und Kommentaren löschen?')) return;
+    try { await api.ideaDelete(i.id); location.hash = '#/ideen'; } catch (e) { alert(e.message); }
   });
 }
 

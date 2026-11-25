@@ -365,3 +365,18 @@ textarea.input {
 
 .search-btn { border: 0; background: none; color: var(--green); padding: 4px 2px 4px 8px; cursor: pointer; display: flex; align-items: center; }
 mark { background: color-mix(in srgb, var(--accent) 40%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+
+/* Ideen-Board */
+.vote { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 48px; padding: 6px 8px; border-radius: 12px; border: 1px solid var(--rule); background: transparent; color: var(--soft); font: inherit; font-size: 13px; cursor: pointer; }
+.vote b { font-size: 16px; color: var(--ink); }
+.vote.on { background: var(--green); border-color: var(--green); color: #fff; }
+.vote.on b { color: #fff; }
+.vote.static { cursor: default; border-color: transparent; }
+.idea .meta { margin-top: 2px; }
+.idea-title { margin: 0 0 4px; font-size: 22px; }
+.idea-body { white-space: normal; margin: 12px 0 16px; line-height: 1.45; }
+.comment .cbody { margin: 3px 0 4px; line-height: 1.4; }
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--green); cursor: pointer; text-decoration: underline; }
+.linkbtn.danger { color: #b3402a; margin-top: 18px; }
+.cacts { display: flex; gap: 14px; }
+.more-box summary { cursor: pointer; font-weight: 600; color: var(--soft); margin: 14px 0 8px; }

@@ -72,6 +72,10 @@ occ config:app:set kitaapp absence_mode      --value="team"   # off | team | on
 occ config:app:set kitaapp absence_groups    --value="Vorstand,Team-Kita"   # wer die Liste sieht
 occ config:app:set kitaapp absence_team_mail --value=""       # Adresse für die Mail bei Meldung für heute, leer = keine
 occ config:app:set kitaapp absence_retention --value="24"     # Aufbewahrung in Monaten
+occ config:app:set kitaapp ideas_mode        --value="team"   # Ideen-Board: off | team | on
+occ config:app:set kitaapp ideas_moderators  --value="Vorstand,Team-Kita"   # Kommentare löschen, gemeldete sehen
+occ config:app:set kitaapp ideas_managers    --value=""       # Gruppen, die den Status setzen dürfen (leer = nur Admins)
+occ config:app:set kitaapp ideas_mail        --value=""       # Mail bei neuer Idee, leer = keine
 ```
 
 Logo in der Rückblick-Mail (optional): eine PNG-Datei als `custom_apps/kitaapp/img/mail-logo.png` ablegen (etwa 190 Pixel breit angezeigt, besser doppelt so groß). Ohne Datei erscheint die Mail ohne Logo. Das Logo gehört nicht ins Repository, es liegt in der Regel bei der Einrichtung. Updates überschreiben die Datei nicht.
