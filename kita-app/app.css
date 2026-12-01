@@ -133,6 +133,10 @@ a.card, button.card { display: block; width: 100%; text-align: left; color: inhe
 .badge { background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; border-radius: 999px; min-width: 22px; padding: 2px 7px; text-align: center; }
 .messages { display: flex; flex-direction: column; gap: 8px; }
 .msg { max-width: 82%; padding: 9px 13px; border-radius: 18px; background: var(--card); border: 1px solid var(--rule); }
+.msg .chat-img { display: block; max-width: 100%; width: auto; height: auto; max-height: 320px; margin: 6px 0; border-radius: 10px; cursor: zoom-in; }
+.msg .chat-video { display: block; width: 100%; max-height: 360px; margin: 6px 0; border-radius: 10px; background: #000; }
+.msg .chat-file { display: block; margin: 4px 0; font-size: 14px; overflow-wrap: anywhere; }
+.msg.me .chat-file { color: inherit; }
 .msg .who { font-size: 13px; font-weight: 700; color: var(--green); }
 .msg .time { font-size: 11px; color: var(--soft); text-align: right; margin-top: 2px; }
 .msg .body > :first-child { margin-top: 0; }

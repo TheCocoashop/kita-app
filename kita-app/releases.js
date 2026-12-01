@@ -3,6 +3,12 @@
 // nextcloud/kitaapp/appinfo/info.xml angleichen.
 const RELEASES = [
   {
+    version: '2.0.1', date: '2026-12-01',
+    notes: [
+      'Chat: Angehängte Fotos werden jetzt angezeigt (antippen zum Vergrößern), Videos lassen sich direkt abspielen, andere Dateien öffnen.',
+    ],
+  },
+  {
     version: '2.0.0', date: '2026-11-25',
     notes: [
       'Neu: Ideen. Auf der Startseite gibt es „Ideen für die KitaCloud“. Dort könnt ihr Ideen einreichen, mit drei Stimmen für die wichtigsten abstimmen (anonym) und kommentieren. Ihr seht, was geprüft, geplant oder schon umgesetzt ist.',

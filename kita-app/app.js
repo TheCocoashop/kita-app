@@ -1143,10 +1143,15 @@ async function viewChat(token) {
 
   const $msgs = document.getElementById('msgs');
   let state = c.messages;
+  let drawn = messagesHtml(c.messages);
   const redraw = (messages) => {
     state = messages;
+    const html = messagesHtml(messages);
+    // Unverändert nicht neu aufbauen, sonst springen Videos auf den Anfang zurück
+    if (html === drawn) return;
+    drawn = html;
     const atBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
-    $msgs.innerHTML = messagesHtml(messages);
+    $msgs.innerHTML = html;
     if (atBottom) window.scrollTo(0, document.body.scrollHeight);
   };
 
@@ -1254,6 +1259,8 @@ async function viewChat(token) {
     }
   };
   $msgs.addEventListener('click', async (ev) => {
+    const pic = ev.target.closest('.chat-img');
+    if (pic) return lightbox(pic.dataset.full);
     const b = ev.target.closest('button[data-id]');
     if (!b) return;
     const id = Number(b.dataset.id);
@@ -1297,9 +1304,19 @@ async function viewChat(token) {
   if (!api.demo) {
     refreshTimer = setInterval(async () => {
       if (document.hidden || $msgs.querySelector('.picker, .msgmenu')) return;
+      // Während ein Video läuft, nicht auffrischen
+      if ([...$msgs.querySelectorAll('video')].some((v) => !v.paused)) return;
       try { redraw((await api.chat(token)).messages); } catch (e) { /* nächster Versuch */ }
     }, 10000);
   }
+}
+
+function lightbox(src) {
+  const lb = document.createElement('div');
+  lb.className = 'lightbox';
+  lb.innerHTML = `<button class="close" aria-label="Schließen">✕</button><img src="${esc(src)}" alt="">`;
+  lb.addEventListener('click', () => lb.remove());
+  document.body.appendChild(lb);
 }
 
 const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🎉'];
@@ -1311,6 +1328,20 @@ function reactionsHtml(m) {
   return `<div class="reacts">${chips}<button type="button" class="react add" data-id="${m.id}" aria-label="Mit Emoji reagieren">＋☺</button></div>`;
 }
 
+function filesHtml(files) {
+  return (files || []).map((f) => {
+    if (f.kind === 'image') {
+      const size = f.width && f.height ? ` width="${f.width}" height="${f.height}"` : '';
+      return `<img class="chat-img" src="${esc(f.thumb)}" data-full="${esc(f.full)}" alt="${esc(f.name)}"${size} loading="lazy">`;
+    }
+    if (f.kind === 'video') {
+      return `<video class="chat-video" controls playsinline preload="metadata" src="${esc(f.src)}#t=0.1"></video>
+        <a class="chat-file" href="${esc(f.link)}" target="_blank" rel="noopener">🎬 ${esc(f.name)}</a>`;
+    }
+    return `<a class="chat-file" href="${esc(f.link)}" target="_blank" rel="noopener">📎 ${esc(f.name)}</a>`;
+  }).join('');
+}
+
 function messagesHtml(msgs) {
   let lastDay = '';
   return msgs.map((m) => {
@@ -1320,7 +1351,8 @@ function messagesHtml(msgs) {
     return `${sep}<div class="msg${m.me ? ' me' : ''}">
       ${m.me ? '' : `<div class="who">${esc(m.who)}</div>`}
       ${m.reply ? `<div class="quote"><b>${esc(m.reply.who)}</b> ${m.reply.deleted ? '<i>Nachricht gelöscht</i>' : esc(stripMd(m.reply.text).slice(0, 90))}</div>` : ''}
-      <div class="body">${/[#*`|]|^\s*[-*]\s/m.test(m.text) ? markdown(m.text) : linkify(esc(m.text)).replace(/\n/g, '<br>')}</div>
+      ${m.onlyFile && m.files?.length ? '' : `<div class="body">${/[#*`|]|^\s*[-*]\s/m.test(m.text) ? markdown(m.text) : linkify(esc(m.text)).replace(/\n/g, '<br>')}</div>`}
+      ${filesHtml(m.files)}
       ${reactionsHtml(m)}
       <div class="time">${m.edited ? 'bearbeitet · ' : ''}${fmtTime(m.t)}${m.id === undefined ? '' : ` <button type="button" class="more" data-id="${m.id}" data-act="more" aria-label="Mehr zu dieser Nachricht">⋯</button>`}</div>
     </div>`;

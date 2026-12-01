@@ -505,11 +505,33 @@ function nextcloudApi(cfg) {
       return p.type === 'user' || p.type === 'guest' || p.type === 'call' ? '@' + p.name : (p.name || all);
     });
   }
+  // Angehängte Dateien: Bilder als Vorschau, Videos zum Abspielen, alles andere als Verweis
+  function talkFiles(m) {
+    return Object.values(m.messageParameters || {}).filter((p) => p && p.type === 'file').map((p) => {
+      const mime = p.mimetype || '';
+      const dav = davFiles + '/' + String(p.path || p.name).split('/').filter(Boolean).map(encodeURIComponent).join('/');
+      const preview = (px) => `${base}/index.php/core/preview?fileId=${encodeURIComponent(p.id)}&x=${px}&y=${px}&a=1`;
+      const image = mime.startsWith('image/') && p['preview-available'] === 'yes';
+      return {
+        name: p.name,
+        kind: image ? 'image' : mime.startsWith('video/') ? 'video' : 'file',
+        thumb: image ? preview(800) : '',
+        full: image ? preview(2048) : '',
+        src: dav,
+        link: p.link || dav,
+        width: Number(p.width) || 0,
+        height: Number(p.height) || 0,
+      };
+    });
+  }
   function toMessage(m) {
     return {
       id: m.id,
       who: m.actorDisplayName || 'Gast',
       text: talkText(m),
+      files: talkFiles(m),
+      // Ohne Begleittext besteht die Nachricht nur aus dem Platzhalter der Datei
+      onlyFile: (m.message || '').trim() === '{file}',
       t: new Date(m.timestamp * 1000),
       me: m.actorType === 'users' && m.actorId === cfg.uid,
       reactions: m.reactions || {},
