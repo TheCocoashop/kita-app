@@ -3,6 +3,12 @@
 // nextcloud/kitaapp/appinfo/info.xml angleichen.
 const RELEASES = [
   {
+    version: '2.0.2', date: '2026-12-02',
+    notes: [
+      'Abwesenheit melden ist jetzt für alle Eltern freigeschaltet, als Testlauf: Bitte meldet weiterhin auch per WhatsApp oder telefonisch.',
+    ],
+  },
+  {
     version: '2.0.1', date: '2026-12-01',
     notes: [
       'Chat: Angehängte Fotos werden jetzt angezeigt (antippen zum Vergrößern), Videos lassen sich direkt abspielen, andere Dateien öffnen.',

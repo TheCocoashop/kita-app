@@ -384,3 +384,6 @@ mark { background: color-mix(in srgb, var(--accent) 40%, transparent); color: in
 .linkbtn.danger { color: #b3402a; margin-top: 18px; }
 .cacts { display: flex; gap: 14px; }
 .more-box summary { cursor: pointer; font-weight: 600; color: var(--soft); margin: 14px 0 8px; }
+
+.notice { background: #FFF6DC; color: #3A2F0B; border: 1px solid #E0B84A; border-radius: 10px; padding: 10px 12px; margin: 0 0 14px; font-size: 0.95rem; line-height: 1.4; }
+@media (prefers-color-scheme: dark) { .notice { background: #3A3220; color: #F3E7C4; border-color: #8A7330; } }
