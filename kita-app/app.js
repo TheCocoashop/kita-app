@@ -314,7 +314,7 @@ function renderAbwesend(st) {
     <div class="list">${st.mine.map((x) => `<div class="row" data-id="${x.id}"><div class="grow"><div class="title">${esc(x.child)}</div><div class="meta">${esc([absRange(x), absWhen(x), st.kinds[x.kind] || x.kind, x.note].filter(Boolean).join(' · '))}</div></div><button class="btn secondary" data-cancel>Zurückziehen</button></div>`).join('')}</div>` : '';
   const testHint = st.team
     ? '<div class="notice"><b>Noch ein Testlauf.</b> Die Eltern sollen weiterhin auch per WhatsApp oder telefonisch melden. Bitte verlasst euch noch nicht allein auf diese Liste.</div>'
-    : '<div class="notice"><b>Das ist noch ein Testlauf.</b> Bitte meldet Abwesenheiten weiterhin wie gewohnt per WhatsApp oder telefonisch. Die Meldung hier ist zusätzlich und ersetzt sie noch nicht.</div>';
+    : '<div class="notice"><b>Noch ein Testlauf.</b> Bitte meldet weiter per WhatsApp oder Telefon. Die Meldung hier ersetzt das noch nicht. Aber natürlich freut es uns, wenn ihr kräftig testet!</div>';
   show('Abwesend', testHint + teamHtml + formHtml + mineHtml);
 
   const form = document.getElementById('abs-form');
