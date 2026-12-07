@@ -40,6 +40,7 @@ dependency-free JavaScript front end). German UI. AGPL-3.0. Issues and pull requ
 | Wochenrückblick | Tagebuch mit Titelbild und Mail an die Eltern | Collectives, Mail |
 | Abwesenheit | Eltern melden ihr Kind ab, das Team sieht die Tagesliste | eigene Tabelle |
 | Ideen-Board | Ideen einreichen, anonym abstimmen, kommentieren, Status verfolgen | eigene Tabellen |
+| Anlässe | Ausflug, Fest, Elternabend, Arbeitseinsatz: zurückmelden, Aufgaben übernehmen, Mitfahren organisieren; die Art wählt nur Voreinstellungen | eigene Tabellen |
 | Suche | Lupe durchsucht Handbuch und Elternliste | – |
 
 Die App speichert fast nichts selbst. Alle Daten bleiben in der eigenen Nextcloud. Es gibt keine Cloud-Dienste von Dritten

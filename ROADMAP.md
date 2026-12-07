@@ -13,11 +13,12 @@ Bei uns im Kindergarten entscheiden die Nutzerinnen und Nutzer über ein **Ideen
 - Wochenrückblick (Kindergartentagebuch) mit Mail an die Eltern
 - Abwesenheitsmeldung
 - Ideen-Board (Ideen, 3 Stimmen pro Person, Kommentare, Status)
+- Anlässe: ein Modul für Ausflug, Fest, Elternabend und Arbeitseinsatz, mit Rückmeldung, Aufgaben und Mitfahren
 
 ## In Arbeit
 
 - Abwesenheitsmeldung für alle Eltern freischalten (läuft bei uns im Testbetrieb mit dem Team)
-- Chat pro Anlass (zum Beispiel ein Chat nur fürs Frühlingsfest), als Pilot
+- Chat pro Anlass (zum Beispiel ein Chat nur fürs Frühlingsfest), als Pilot. Er würde an die neuen Anlässe andocken.
 
 ## Als Nächstes denkbar
 

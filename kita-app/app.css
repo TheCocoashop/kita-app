@@ -387,3 +387,11 @@ mark { background: color-mix(in srgb, var(--accent) 40%, transparent); color: in
 
 .notice { background: #FFF6DC; color: #3A2F0B; border: 1px solid #E0B84A; border-radius: 10px; padding: 10px 12px; margin: 0 0 14px; font-size: 0.95rem; line-height: 1.4; }
 @media (prefers-color-scheme: dark) { .notice { background: #3A3220; color: #F3E7C4; border-color: #8A7330; } }
+
+/* Anlässe */
+.occ-info { line-height: 1.5; overflow-wrap: anywhere; }
+.sub-h { margin: 14px 0 6px; font-size: 15px; color: var(--soft); }
+.task-row { display: grid; grid-template-columns: 1fr 76px auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+#tasks-box .btn.secondary { margin-top: 2px; }
+.row select { max-width: 48%; font: inherit; font-size: 14px; padding: 6px; border-radius: 8px; border: 1px solid var(--rule); background: var(--card); color: var(--ink); }
+.row .btn { padding: 8px 14px; font-size: 14px; white-space: nowrap; }

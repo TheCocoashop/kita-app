@@ -3,6 +3,13 @@
 // nextcloud/kitaapp/appinfo/info.xml angleichen.
 const RELEASES = [
   {
+    version: '2.1.0', date: '2026-12-07',
+    notes: [
+      'Neu: Anlässe. Ausflüge, Feste, Elternabende und Arbeitseinsätze gibt es jetzt an einem Ort: zurückmelden, Aufgaben übernehmen und Mitfahrgelegenheiten finden.',
+      'Wer einen Anlass anlegt, wählt die Art (zum Beispiel Ausflug) und schaltet nur ein, was gebraucht wird. So lässt sich jeder künftige Anlass in wenigen Minuten einrichten.',
+    ],
+  },
+  {
     version: '2.0.3', date: '2026-12-02',
     notes: [
       'Abwesenheit: Der Hinweis zum Testlauf ist kürzer und einfacher formuliert.',

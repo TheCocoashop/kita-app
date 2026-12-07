@@ -25,6 +25,10 @@ const routes = [
   [/^ideen$/, viewIdeen],
   [/^ideen\/neu$/, viewIdeeNeu],
   [/^ideen\/(\d+)$/, viewIdee],
+  [/^anlaesse$/, viewAnlaesse],
+  [/^anlaesse\/neu$/, () => viewAnlassForm(null)],
+  [/^anlaesse\/bearbeiten\/(\d+)$/, viewAnlassForm],
+  [/^anlaesse\/(\d+)$/, viewAnlass],
   [/^neu$/, viewNeu],
   [/^handbuch$/, viewHandbuch],
   [/^handbuch\/(.+)$/, viewSeite],
@@ -76,8 +80,8 @@ function errorBox(text, err) {
 // ---------- Start ----------
 async function viewStart() {
   show('KiTa', '<p class="empty">Lädt …</p>');
-  const [me, events, chats, polls, tagebuch, ankPage, putzState, diaryState, absenceState, ideasState] = await Promise.allSettled([
-    api.me(), api.upcomingEvents(3), api.chats(), api.polls(), api.tagebuch(), api.ankList(), api.putz(), api.diary(), api.absence(), api.ideas(),
+  const [me, events, chats, polls, tagebuch, ankPage, putzState, diaryState, absenceState, ideasState, occState] = await Promise.allSettled([
+    api.me(), api.upcomingEvents(3), api.chats(), api.polls(), api.tagebuch(), api.ankList(), api.putz(), api.diary(), api.absence(), api.ideas(), api.occasions(),
   ]);
   const val = (r, fallback) => (r.status === 'fulfilled' ? r.value : fallback);
   const user = val(me, { displayName: '' });
@@ -92,6 +96,7 @@ async function viewStart() {
   const canDiary = val(diaryState, { canWrite: false }).canWrite;
   const abs = val(absenceState, { enabled: false });
   const ideasInfo = val(ideasState, { enabled: false });
+  const occInfo = val(occState, { enabled: false });
   const putzIn = user.putzdienst ? daysUntil(user.putzdienst) : null;
 
   show('KiTa', `
@@ -108,6 +113,8 @@ async function viewStart() {
     ${ank.map(ankuendigungCard).join('')}
 
     ${absenceCard(abs)}
+
+    ${occasionsCard(occInfo)}
 
     ${ideasCard(ideasInfo)}
 
@@ -660,6 +667,229 @@ function renderIdee(i, st) {
   document.getElementById('idea-del')?.addEventListener('click', async () => {
     if (!confirm('Diese Idee mit allen Stimmen und Kommentaren löschen?')) return;
     try { await api.ideaDelete(i.id); location.hash = '#/ideen'; } catch (e) { alert(e.message); }
+  });
+}
+
+// ---------- Anlässe (Ausflug, Fest, Elternabend …) ----------
+// Ein Anlass hat Datum, Ort und Infos. Die Orga schaltet Bausteine ein: Aufgaben, Mitfahren, Kinder abfragen.
+const occWhen = (o) => fmtDate(localDate(o.day, '12:00'), { weekday: 'long', day: 'numeric', month: 'long' }) + (o.time ? `, ${o.time} Uhr` : '');
+const occShort = (o) => fmtDate(localDate(o.day, '12:00'), { weekday: 'short', day: 'numeric', month: 'short' });
+const occAnswer = (a) => (a === 'yes' ? '<span class="pill ok">angemeldet</span>' : a === 'no' ? '<span class="pill off">abgesagt</span>' : '<span class="pill">offen</span>');
+
+function occasionsCard(st) {
+  if (!st.enabled || !st.upcoming.length) return '';
+  const next = st.upcoming.slice(0, 2);
+  const todo = next.some((o) => !o.answer);
+  return `<a class="card ${todo ? 'highlight' : ''}" href="#/anlaesse">
+    <h3>📅 Anlässe</h3>
+    ${next.map((o) => `<div class="meta"><b>${esc(o.title)}</b> · ${esc(occShort(o))} · ${o.answer === 'yes' ? '✓ angemeldet' : o.answer === 'no' ? 'abgesagt' : 'bitte zurückmelden'}</div>`).join('')}
+    <span class="more">Alle Anlässe ›</span></a>`;
+}
+
+async function viewAnlaesse() {
+  show('Anlässe', '<p class="empty">Lädt …</p>');
+  const st = await api.occasions();
+  if (!st.enabled) return show('Anlässe', '<p class="empty">Dieser Bereich ist noch nicht freigeschaltet.</p>');
+  const row = (o) => `<div class="row"><a class="grow" href="#/anlaesse/${o.id}">
+      <div class="title">${esc(o.title)}</div>
+      <div class="meta">${esc(occShort(o))}${o.time ? `, ${esc(o.time)} Uhr` : ''}${o.place ? ` · ${esc(o.place)}` : ''}</div>
+      <div class="meta"><span class="pill off">${esc(o.kindLabel)}</span> ${occAnswer(o.answer)}${o.families ? ` · ${o.families} ${o.families === 1 ? 'Familie' : 'Familien'} dabei` : ''}</div>
+    </a><span class="chev">›</span></div>`;
+  show('Anlässe', `
+    <p class="meta">Ausflüge, Feste, Elternabende und Einsätze an einem Ort: zurückmelden, Aufgaben übernehmen, Mitfahrgelegenheiten finden.</p>
+    ${st.canCreate ? '<a class="btn add" href="#/anlaesse/neu">＋ Neuer Anlass</a>' : ''}
+    ${st.upcoming.length ? `<h2 class="section">Bevorstehend</h2><div class="list">${st.upcoming.map(row).join('')}</div>` : '<p class="empty">Gerade steht nichts an.</p>'}
+    ${st.past.length ? `<details class="more-box"><summary>Vergangen (${st.past.length})</summary><div class="list">${st.past.map(row).join('')}</div></details>` : ''}`);
+}
+
+async function viewAnlass(id) {
+  show('Anlass', '<p class="empty">Lädt …</p>');
+  let o;
+  try { o = await api.occasion(id); } catch (e) { return show('Anlass', `<p class="empty">${esc(e.message)}</p>`); }
+  renderAnlass(o);
+}
+
+function renderAnlass(o) {
+  const r = o.mine.resp;
+  const answer = r ? r.answer : 'yes';
+  const kidsHtml = !o.withKids ? '' : o.family
+    ? `<div class="field-title">Welche Kinder kommen?${o.family.children.map((c) => `<label class="check-row"><input type="checkbox" name="kid" value="${esc(c)}" ${!r || r.kids.includes(c) ? 'checked' : ''}> ${esc(c)}</label>`).join('')}</div>`
+    : `<label>Wie viele Kinder?<input type="number" name="kidsN" min="0" max="8" value="${r ? r.kidsN : 1}"></label>`;
+  const respForm = `<form class="form" id="resp-form">
+      <div class="list">
+        <label class="row choose"><input type="radio" name="answer" value="yes" ${answer === 'yes' ? 'checked' : ''}><div class="grow"><div class="title">Wir kommen</div></div></label>
+        <label class="row choose"><input type="radio" name="answer" value="no" ${answer === 'no' ? 'checked' : ''}><div class="grow"><div class="title">Wir kommen nicht</div></div></label>
+      </div>
+      <div id="resp-fields" ${answer === 'no' ? 'hidden' : ''} class="form">
+        <label>Erwachsene<input type="number" name="adults" min="0" max="10" value="${r && r.answer === 'yes' ? r.adults : 1}"></label>
+        ${kidsHtml}
+        <label>Anmerkung (freiwillig)<input name="note" maxlength="80" value="${esc(r ? r.note : '')}" placeholder="z. B. wir kommen etwas später"></label>
+      </div>
+      <button class="btn" type="submit">${r ? 'Rückmeldung ändern' : 'Rückmelden'}</button>
+      ${r ? '<button type="button" class="linkbtn" id="resp-withdraw">Rückmeldung zurücknehmen</button>' : ''}
+      <p class="meta">Eure Rückmeldung ist für alle Eltern sichtbar. Bitte keine Gesundheitsangaben in die Anmerkung schreiben.</p>
+    </form>`;
+
+  // Mitfahren
+  let ridesHtml = '';
+  if (o.useRides) {
+    const mine = o.mine.ride;
+    const myKids = r ? r.kidsN : 0;
+    const form = r && r.answer === 'yes' ? `<form class="form" id="ride-form">
+        <div class="list">
+          <label class="row choose"><input type="radio" name="role" value="offer" ${mine?.role === 'offer' ? 'checked' : ''}><div class="grow"><div class="title">🚗 Ich fahre</div><div class="meta">und habe Platz für weitere Kinder</div></div></label>
+          <label class="row choose"><input type="radio" name="role" value="need" ${mine?.role === 'need' ? 'checked' : ''} ${myKids < 1 ? 'disabled' : ''}><div class="grow"><div class="title">🙋 Wir suchen einen Platz</div><div class="meta">für ${myKids < 1 ? 'unsere Kinder (bitte oben zuerst die Kinder angeben)' : `${myKids} ${myKids === 1 ? 'Kind' : 'Kinder'}`}</div></div></label>
+          <label class="row choose"><input type="radio" name="role" value="self" ${mine?.role === 'self' ? 'checked' : ''} ${myKids < 1 ? 'disabled' : ''}><div class="grow"><div class="title">🏠 Wir bringen und holen selbst</div></div></label>
+        </div>
+        <label id="seats-field" ${mine?.role === 'offer' ? '' : 'hidden'}>Freie Plätze für Kinder (ohne die eigenen)<input type="number" name="seats" min="1" max="8" value="${mine?.role === 'offer' ? mine.seats : 3}"></label>
+        <label>Anmerkung (freiwillig)<input name="note" maxlength="80" value="${esc(mine?.note || '')}" placeholder="z. B. Abfahrt ab Kita 8:45"></label>
+        <button class="btn" type="submit">${mine ? 'Ändern' : 'Eintragen'}</button>
+        ${mine ? '<button type="button" class="linkbtn" id="ride-remove">Eintrag entfernen</button>' : ''}
+      </form>` : '<p class="meta">Zum Eintragen bitte oben zuerst mit „Wir kommen“ zurückmelden.</p>';
+    const cars = o.rides.cars;
+    const carRow = (c) => {
+      const used = c.seats - c.free;
+      const joined = mine?.role === 'need' && mine.with === c.uid;
+      const canJoin = mine?.role === 'need' && !joined && c.free >= myKids;
+      return `<div class="row"><div class="grow">
+        <div class="title">🚗 ${esc(c.name)}</div>
+        <div class="meta">${used} von ${c.seats} Plätzen belegt${c.note ? ` · ${esc(c.note)}` : ''}</div>
+        ${c.passengers.length ? `<div class="meta">Mit: ${c.passengers.map((p) => esc(p.kids || p.name)).join(', ')}</div>` : ''}
+      </div>${joined ? '<button type="button" class="btn secondary" data-leave>Aussteigen</button>' : canJoin ? `<button type="button" class="btn secondary" data-join="${esc(c.uid)}">Mitfahren</button>` : ''}</div>`;
+    };
+    const needRow = (n) => `<div class="row"><div class="grow"><div class="title">🙋 ${esc(n.name)}</div><div class="meta">${n.kids ? esc(n.kids) : `${n.kidsN} ${n.kidsN === 1 ? 'Kind' : 'Kinder'}`}</div></div>
+      ${o.canEdit && cars.length ? `<select data-assign="${esc(n.uid)}" aria-label="Auto zuordnen"><option value="">Auto zuordnen …</option>${cars.filter((c) => c.free >= n.kidsN).map((c) => `<option value="${esc(c.uid)}">${esc(c.name)} (${c.free} frei)</option>`).join('')}</select>` : ''}</div>`;
+    ridesHtml = `<h2 class="section">Mitfahren</h2>${form}
+      ${cars.length ? `<h3 class="sub-h">Autos</h3><div class="list">${cars.map(carRow).join('')}</div>` : '<p class="meta">Noch fährt niemand.</p>'}
+      ${o.rides.needs.length ? `<h3 class="sub-h">Platz gesucht</h3><div class="list">${o.rides.needs.map(needRow).join('')}</div>` : ''}
+      ${o.rides.selfs.length ? `<h3 class="sub-h">Bringen und holen selbst</h3><div class="list">${o.rides.selfs.map((s) => `<div class="row"><div class="grow"><div class="title">🏠 ${esc(s.name)}</div></div></div>`).join('')}</div>` : ''}`;
+  }
+
+  // Aufgaben
+  const tasksHtml = o.useTasks ? `<h2 class="section">Aufgaben</h2><div class="list">${o.tasks.map((t) => {
+    const full = t.slots > 0 && t.taken >= t.slots && !t.mine;
+    return `<div class="row"><div class="grow">
+      <div class="title">${esc(t.title)}</div>
+      <div class="meta">${t.slots ? `${t.taken} von ${t.slots} vergeben` : `${t.taken} eingetragen`}${t.claimers.length ? ` · ${t.claimers.map((c) => esc(c.name)).join(', ')}` : ''}</div>
+    </div><button type="button" class="btn ${t.mine ? '' : 'secondary'}" data-claim="${t.id}" ${full ? 'disabled' : ''}>${t.mine ? 'Austragen' : full ? 'Vergeben' : 'Übernehmen'}</button></div>`;
+  }).join('')}</div>` : '';
+
+  const p = o.people;
+  const who = `<details class="more-box"><summary>Wer kommt? (${p.families} ${p.families === 1 ? 'Familie' : 'Familien'}${p.declined ? `, ${p.declined} abgesagt` : ''})</summary>
+    <p class="meta">Zusammen: ${p.adults} ${p.adults === 1 ? 'Erwachsene/r' : 'Erwachsene'}${o.withKids ? `, ${p.kids} ${p.kids === 1 ? 'Kind' : 'Kinder'}` : ''}</p>
+    ${o.responses.length ? `<div class="list">${o.responses.map((x) => `<div class="row"><div class="grow"><div class="title">${esc(x.name)}</div>
+      <div class="meta">${x.adults} Erw.${o.withKids ? `, ${x.kidsN} ${x.kidsN === 1 ? 'Kind' : 'Kinder'}${x.kids ? ` (${esc(x.kids)})` : ''}` : ''}${x.note ? ` · ${esc(x.note)}` : ''}</div></div></div>`).join('')}</div>` : '<p class="meta">Noch niemand.</p>'}</details>`;
+
+  show(o.kindLabel, `
+    <h2 class="idea-title">${esc(o.title)}</h2>
+    <p class="meta">📅 ${esc(occWhen(o))}${o.place ? `<br>📍 ${esc(o.place)}` : ''}</p>
+    ${o.info ? `<div class="card"><div class="occ-info">${linkify(esc(o.info)).replace(/\n/g, '<br>')}</div></div>` : ''}
+    <h2 class="section">Kommt ihr?</h2>${respForm}
+    ${ridesHtml}${tasksHtml}
+    <h2 class="section">Wer ist dabei?</h2>${who}
+    <p class="meta">Angelegt von ${esc(o.who)}.</p>
+    ${o.canEdit ? `<a class="btn secondary add" href="#/anlaesse/bearbeiten/${o.id}">✏️ Anlass bearbeiten</a><button type="button" class="linkbtn danger" id="occ-del">Anlass löschen</button>` : ''}`);
+
+  const act = async (btn, fn) => { if (btn) btn.disabled = true; try { renderAnlass(await fn()); } catch (e) { alert(e.message); if (btn) btn.disabled = false; } };
+
+  const rf = document.getElementById('resp-form');
+  rf.querySelectorAll('input[name=answer]').forEach((i) => i.addEventListener('change', () => {
+    document.getElementById('resp-fields').hidden = rf.elements.answer.value === 'no';
+  }));
+  rf.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = rf.elements;
+    const data = { answer: f.answer.value, adults: +(f.adults?.value || 0), note: f.note?.value.trim() || '',
+      kids: [...rf.querySelectorAll('input[name=kid]:checked')].map((c) => c.value), kidsN: +(f.kidsN?.value || 0) };
+    try { renderAnlass(await submitting(rf, () => api.occasionRespond(o.id, data), 'Das konnte nicht gespeichert werden.')); } catch {}
+  });
+  document.getElementById('resp-withdraw')?.addEventListener('click', (ev) => {
+    if (confirm('Eure Rückmeldung zurücknehmen? Mitfahr-Einträge und Aufgaben werden dabei entfernt.')) act(ev.target, () => api.occasionWithdraw(o.id));
+  });
+
+  const rideForm = document.getElementById('ride-form');
+  if (rideForm) {
+    rideForm.querySelectorAll('input[name=role]').forEach((i) => i.addEventListener('change', () => {
+      document.getElementById('seats-field').hidden = rideForm.elements.role.value !== 'offer';
+    }));
+    rideForm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = rideForm.elements;
+      if (!f.role.value) return alert('Bitte wählt eine der drei Möglichkeiten.');
+      try { renderAnlass(await submitting(rideForm, () => api.occasionRide(o.id, { role: f.role.value, seats: +f.seats.value || 0, note: f.note.value.trim() }), 'Das konnte nicht gespeichert werden.')); } catch {}
+    });
+    document.getElementById('ride-remove')?.addEventListener('click', (ev) => act(ev.target, () => api.occasionRideRemove(o.id)));
+  }
+  $view.querySelectorAll('[data-join]').forEach((b) => b.addEventListener('click', () => act(b, () => api.occasionJoin(o.id, b.dataset.join))));
+  $view.querySelectorAll('[data-leave]').forEach((b) => b.addEventListener('click', () => act(b, () => api.occasionJoin(o.id, ''))));
+  $view.querySelectorAll('[data-assign]').forEach((s) => s.addEventListener('change', () => act(s, () => api.occasionJoin(o.id, s.value, s.dataset.assign))));
+  $view.querySelectorAll('[data-claim]').forEach((b) => b.addEventListener('click', () => act(b, () => api.occasionClaim(o.id, b.dataset.claim))));
+  document.getElementById('occ-del')?.addEventListener('click', async () => {
+    if (!confirm('Diesen Anlass mit allen Rückmeldungen, Aufgaben und Mitfahr-Einträgen löschen?')) return;
+    try { await api.occasionDelete(o.id); location.hash = '#/anlaesse'; } catch (e) { alert(e.message); }
+  });
+}
+
+async function viewAnlassForm(id) {
+  show(id ? 'Anlass ändern' : 'Neuer Anlass', '<p class="empty">Lädt …</p>');
+  const st = await api.occasions();
+  if (!st.enabled || !st.canCreate) return show('Neuer Anlass', '<p class="empty">Anlässe anlegen dürfen Vorstand, Team und die Orga.</p>');
+  let o = null;
+  if (id) { try { o = await api.occasion(id); } catch (e) { return show('Anlass', `<p class="empty">${esc(e.message)}</p>`); } }
+  const today = isoDay(new Date());
+  const kind0 = o ? o.kind : 'ausflug';
+  const k0 = st.kinds.find((k) => k.key === kind0) || st.kinds[0];
+  const taskRow = (t = {}) => `<div class="task-row" data-id="${t.id || ''}">
+      <input name="t-title" maxlength="80" placeholder="z. B. Kuchen mitbringen" value="${esc(t.title || '')}" aria-label="Aufgabe">
+      <input name="t-slots" type="number" min="0" max="30" value="${t.slots ?? 2}" aria-label="Wie viele Personen">
+      <button type="button" class="linkbtn danger" data-rm aria-label="Aufgabe entfernen">✕</button></div>`;
+  show(id ? 'Anlass ändern' : 'Neuer Anlass', `
+    <form class="form" id="occ-form">
+      <label>Art<select name="kind">${st.kinds.map((k) => `<option value="${k.key}" ${k.key === kind0 ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select></label>
+      <label>Titel<input name="title" required maxlength="100" value="${esc(o?.title || '')}" placeholder="z. B. Ausflug ins Theater"></label>
+      <div class="two">
+        <label>Datum<input type="date" name="day" required value="${esc(o?.day || '')}" ${o ? '' : `min="${today}"`}></label>
+        <label>Uhrzeit (freiwillig)<input type="time" name="time" value="${esc(o?.time || '')}" step="300"></label>
+      </div>
+      <label>Ort (freiwillig)<input name="place" maxlength="120" value="${esc(o?.place || '')}" placeholder="z. B. Treffpunkt Waldparkplatz"></label>
+      <label>Infos für die Eltern (freiwillig)<textarea name="info" rows="7" maxlength="2500" placeholder="Zeitplan, was mitzubringen ist, Links …">${esc(o?.info || '')}</textarea></label>
+      <div class="field-title">Was sollen die Eltern tun können?
+        <label class="check-row"><input type="checkbox" name="withKids" ${(o ? o.withKids : k0.kids) ? 'checked' : ''}> Angeben, welche Kinder kommen</label>
+        <label class="check-row"><input type="checkbox" name="useRides" ${(o ? o.useRides : k0.rides) ? 'checked' : ''}> Mitfahren (Autos und Plätze)</label>
+        <label class="check-row"><input type="checkbox" name="useTasks" ${(o ? o.useTasks : k0.tasks) ? 'checked' : ''}> Aufgaben übernehmen</label>
+      </div>
+      <div id="tasks-box" ${(o ? o.useTasks : k0.tasks) ? '' : 'hidden'}>
+        <div class="field-title">Aufgaben <span class="meta">(Zahl = wie viele Personen, 0 = beliebig viele)</span></div>
+        <div id="task-list">${(o && o.tasks.length ? o.tasks : [{ title: '', slots: 2 }]).map(taskRow).join('')}</div>
+        <button type="button" class="btn secondary" id="task-add">＋ Aufgabe</button>
+      </div>
+      <button class="btn" type="submit">${id ? 'Speichern' : 'Anlass anlegen'}</button>
+      <p class="meta">Die Rückmeldung (kommen oder nicht) gibt es immer. Alle Eltern sehen den Anlass und wer sich eingetragen hat.</p>
+    </form>`);
+  const form = document.getElementById('occ-form');
+  const box = document.getElementById('tasks-box');
+  const list = document.getElementById('task-list');
+  const bindRm = () => list.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => b.closest('.task-row').remove(); });
+  bindRm();
+  document.getElementById('task-add').addEventListener('click', () => { list.insertAdjacentHTML('beforeend', taskRow()); bindRm(); });
+  form.elements.useTasks.addEventListener('change', () => { box.hidden = !form.elements.useTasks.checked; });
+  // Art wählen setzt die Voreinstellungen (nur beim Anlegen; beim Ändern bleibt, was eingestellt ist)
+  form.elements.kind.addEventListener('change', () => {
+    if (id) return;
+    const k = st.kinds.find((x) => x.key === form.elements.kind.value);
+    form.elements.withKids.checked = k.kids; form.elements.useRides.checked = k.rides; form.elements.useTasks.checked = k.tasks;
+    box.hidden = !k.tasks;
+  });
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = form.elements;
+    const data = { title: f.title.value.trim(), kind: f.kind.value, day: f.day.value, time: f.time.value, place: f.place.value.trim(), info: f.info.value.trim(),
+      withKids: f.withKids.checked, useRides: f.useRides.checked, useTasks: f.useTasks.checked,
+      tasks: [...list.querySelectorAll('.task-row')].map((r) => ({ id: +r.dataset.id || 0, title: r.querySelector('[name=t-title]').value.trim(), slots: +r.querySelector('[name=t-slots]').value || 0 })).filter((t) => t.title) };
+    try {
+      const r = await submitting(form, () => api.occasionSave(id, data), 'Der Anlass konnte nicht gespeichert werden.');
+      location.hash = '#/anlaesse/' + (id || r.id);
+    } catch {}
   });
 }
 

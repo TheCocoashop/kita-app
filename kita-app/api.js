@@ -155,6 +155,7 @@ function demoApi(D) {
     putz: () => wait({ family: null, current: null, duties: [], incoming: [], outgoing: [], recent: [] }),
     absence: () => wait({ enabled: false }),
     ideas: () => wait({ enabled: false }),
+    ...demoOccasions(wait),
     absenceCheck: () => Promise.reject(new Error('Im Demo-Modus nicht verfügbar')),
     absenceReport: () => Promise.reject(new Error('Im Demo-Modus nicht verfügbar')),
     absenceCancel: () => Promise.reject(new Error('Im Demo-Modus nicht verfügbar')),
@@ -913,6 +914,17 @@ function nextcloudApi(cfg) {
     ideaCommentDelete: (cid) => kitaCall('DELETE', `ideas/comments/${cid}`),
     ideaStatus: (id, status, note) => kitaCall('PUT', `ideas/${id}/status`, { status, note }),
     ideaDelete: (id) => kitaCall('DELETE', `ideas/${id}`),
+    // Anlässe (Ausflug, Fest, Elternabend …)
+    occasions: () => kitaCall('GET', 'occasions'),
+    occasion: (id) => kitaCall('GET', `occasions/${id}`),
+    occasionSave: (id, data) => (id ? kitaCall('PUT', `occasions/${id}`, data) : kitaCall('POST', 'occasions', data)),
+    occasionDelete: (id) => kitaCall('DELETE', `occasions/${id}`),
+    occasionRespond: (id, data) => kitaCall('POST', `occasions/${id}/respond`, data),
+    occasionWithdraw: (id) => kitaCall('DELETE', `occasions/${id}/respond`),
+    occasionClaim: (id, taskId) => kitaCall('POST', `occasions/${id}/tasks/${taskId}/claim`, {}),
+    occasionRide: (id, data) => kitaCall('POST', `occasions/${id}/ride`, data),
+    occasionRideRemove: (id) => kitaCall('DELETE', `occasions/${id}/ride`),
+    occasionJoin: (id, driver, passenger = '') => kitaCall('POST', `occasions/${id}/ride/join`, { driver, passenger }),
     // Meldungen auf der Startseite (schreiben darf nur der Vorstand, das prüft der Server)
     ankList: () => json(`${base}/index.php/apps/kitaapp/api/ank`),
     ankSave: (id, data) => (id ? kitaCall('PUT', `ank/${id}`, data) : kitaCall('POST', 'ank', data)),
@@ -933,6 +945,119 @@ function nextcloudApi(cfg) {
       if (/^(https?:|data:)/.test(src)) return src;
       const path = '/' + [page.dir, decodeURIComponent(src)].join('/').split('/').filter(Boolean).join('/');
       return `${base}/index.php/core/preview.png?file=${encodeURIComponent(path)}&x=1200&y=1200&a=1`;
+    },
+  };
+}
+
+// ======================================================================
+// Demo: Anlässe (zum Ausprobieren am Computer; spiegelt die Logik des Servers im Kleinen)
+// ======================================================================
+function demoOccasions(wait) {
+  const ME = 'me', iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const KINDS = [
+    { key: 'ausflug', label: 'Ausflug', kids: true, tasks: false, rides: true },
+    { key: 'fest', label: 'Fest', kids: true, tasks: true, rides: false },
+    { key: 'elternabend', label: 'Elternabend', kids: false, tasks: false, rides: false },
+    { key: 'arbeit', label: 'Arbeitseinsatz', kids: false, tasks: true, rides: false },
+    { key: 'sonstiges', label: 'Sonstiges', kids: true, tasks: false, rides: false },
+  ];
+  const NAMES = { me: 'Du (Demo)', birke: 'Familie Birke', eiche: 'Familie Eiche', linde: 'Familie Linde', ahorn: 'Familie Ahorn' };
+  const KIDS = { me: ['Mia', 'Leo'] };
+  const seq = { id: 10, task: 100 };
+  const db = [
+    { id: 1, title: 'Ausflug ins Theater (Beispiel)', kind: 'ausflug', day: iso(9), time: '09:00', place: 'Treffpunkt Waldparkplatz',
+      info: 'Abfahrt am Waldparkplatz pünktlich um 9 Uhr.\n10:30 Theaterstück (45 Minuten)\nIm Anschluss Einkehr im Café.\nKinder, die in der Stadt abgeholt werden: Treffpunkt Parkgarage, 12:30 Uhr.',
+      withKids: true, useTasks: false, useRides: true, author: 'birke', tasks: [],
+      resp: { birke: { answer: 'yes', adults: 1, kidsN: 2, kids: 'Ida, Eli', note: '' }, eiche: { answer: 'yes', adults: 1, kidsN: 1, kids: 'Lotti', note: '' }, linde: { answer: 'yes', adults: 2, kidsN: 3, kids: 'Anton, Rosa, Finn', note: 'kommen etwas später' }, ahorn: { answer: 'no', adults: 0, kidsN: 0, kids: '', note: '' } },
+      rides: { birke: { role: 'offer', seats: 3, with: null, note: 'Abfahrt ab Kita 8:45' }, eiche: { role: 'need', seats: 0, with: null, note: '' }, linde: { role: 'self', seats: 0, with: null, note: '' } } },
+    { id: 2, title: 'Frühlingsfest (Beispiel)', kind: 'fest', day: iso(40), time: '15:00', place: 'Waldplatz',
+      info: 'Wir feiern gemeinsam. Für Essen und Aufbau brauchen wir eure Hilfe.', withKids: true, useTasks: true, useRides: false, author: 'me',
+      tasks: [{ id: 51, title: 'Kuchen mitbringen', slots: 8, claim: ['birke', 'eiche'] }, { id: 52, title: 'Aufbau (ab 13 Uhr)', slots: 4, claim: ['linde'] }, { id: 53, title: 'Abbau und Aufräumen', slots: 0, claim: [] }],
+      resp: { birke: { answer: 'yes', adults: 2, kidsN: 1, kids: 'Ida', note: '' } }, rides: {} },
+    { id: 3, title: 'Elternabend (Beispiel)', kind: 'elternabend', day: iso(18), time: '19:30', place: 'Bauwagen',
+      info: 'Themen: Rückblick, Sommerfest, Wahl Elternbeirat.', withKids: false, useTasks: false, useRides: false, author: 'eiche', tasks: [],
+      resp: { eiche: { answer: 'yes', adults: 1, kidsN: 0, kids: '', note: '' } }, rides: {} },
+  ];
+  const find = (id) => { const o = db.find((x) => x.id === +id); if (!o) throw new Error('Diesen Anlass gibt es nicht mehr.'); return o; };
+  const kidsOf = (o, u) => (o.resp[u] && o.resp[u].answer === 'yes' ? o.resp[u].kidsN : 0);
+  const summary = (o) => ({ id: o.id, title: o.title, kind: o.kind, kindLabel: KINDS.find((k) => k.key === o.kind).label, day: o.day, time: o.time || '', place: o.place || '' });
+  const detail = (o) => {
+    const r = o.resp[ME];
+    const yes = Object.entries(o.resp).filter(([, x]) => x.answer === 'yes');
+    const out = { ...summary(o), info: o.info || '', withKids: o.withKids, useTasks: o.useTasks, useRides: o.useRides, who: NAMES[o.author], canEdit: o.author === ME,
+      family: { children: KIDS.me },
+      mine: { resp: r ? { answer: r.answer, adults: r.adults, kidsN: r.kidsN, kids: r.kids ? r.kids.split(', ') : [], note: r.note || '' } : null, ride: null },
+      people: { families: yes.length, adults: yes.reduce((n, [, x]) => n + x.adults, 0), kids: yes.reduce((n, [, x]) => n + x.kidsN, 0), declined: Object.values(o.resp).filter((x) => x.answer === 'no').length },
+      responses: yes.map(([u, x]) => ({ uid: u, name: NAMES[u], adults: x.adults, kidsN: x.kidsN, kids: x.kids || '', note: x.note || '' })).sort((a, b) => a.name.localeCompare(b.name, 'de')),
+      tasks: o.tasks.map((t) => ({ id: t.id, title: t.title, slots: t.slots, taken: t.claim.length, mine: t.claim.includes(ME), claimers: t.claim.map((u) => ({ uid: u, name: NAMES[u] })) })),
+      rides: null };
+    if (o.useRides) {
+      const cars = Object.entries(o.rides).filter(([, x]) => x.role === 'offer').map(([u, x]) => ({ uid: u, name: NAMES[u], seats: x.seats, free: x.seats, note: x.note || '', passengers: [] }));
+      const needs = [], selfs = [];
+      Object.entries(o.rides).forEach(([u, x]) => {
+        if (x.role === 'need') {
+          const p = { uid: u, name: NAMES[u], kidsN: kidsOf(o, u), kids: (o.resp[u] || {}).kids || '' };
+          const car = cars.find((c) => c.uid === x.with);
+          if (car) { car.passengers.push(p); car.free -= p.kidsN; } else needs.push(p);
+        } else if (x.role === 'self') selfs.push({ uid: u, name: NAMES[u], kidsN: kidsOf(o, u) });
+      });
+      out.rides = { cars, needs, selfs };
+      if (o.rides[ME]) out.mine.ride = { role: o.rides[ME].role, seats: o.rides[ME].seats, with: o.rides[ME].with, note: o.rides[ME].note || '' };
+    }
+    return out;
+  };
+  const release = (o, driver) => Object.values(o.rides).forEach((x) => { if (x.with === driver) x.with = null; });
+  const done = (o) => wait(detail(o));
+  return {
+    occasions: () => wait({ enabled: true, canCreate: true, kinds: KINDS, today: iso(0),
+      upcoming: db.filter((o) => o.day >= iso(0)).sort((a, b) => a.day.localeCompare(b.day)).map((o) => ({ ...summary(o), families: Object.values(o.resp).filter((x) => x.answer === 'yes').length, answer: (o.resp[ME] || {}).answer || null })), past: [] }),
+    occasion: (id) => done(find(id)),
+    occasionSave: (id, d) => {
+      const base = { title: d.title, kind: d.kind, day: d.day, time: d.time, place: d.place, info: d.info, withKids: d.withKids, useTasks: d.useTasks, useRides: d.useRides };
+      const tasks = d.useTasks ? d.tasks.map((t) => ({ id: t.id || ++seq.task, title: t.title, slots: t.slots, claim: ((db.find((x) => x.id === +id) || { tasks: [] }).tasks.find((x) => x.id === t.id) || { claim: [] }).claim })) : [];
+      if (id) { Object.assign(find(id), base, { tasks }); return wait(detail(find(id))); }
+      const o = { id: ++seq.id, ...base, author: ME, tasks, resp: {}, rides: {} };
+      db.push(o);
+      return wait({ id: o.id });
+    },
+    occasionDelete: (id) => { db.splice(db.indexOf(find(id)), 1); return wait({ ok: true }); },
+    occasionRespond: (id, d) => {
+      const o = find(id);
+      if (d.answer === 'no') { o.resp[ME] = { answer: 'no', adults: 0, kidsN: 0, kids: '', note: '' }; delete o.rides[ME]; o.tasks.forEach((t) => { t.claim = t.claim.filter((u) => u !== ME); }); return done(o); }
+      const kids = o.withKids ? d.kids.filter((k) => KIDS.me.includes(k)) : [];
+      if (d.adults + kids.length === 0) return Promise.reject(new Error(o.withKids ? 'Bitte gebt an, wer kommt (Erwachsene oder Kinder).' : 'Bitte gib an, wie viele Erwachsene kommen.'));
+      o.resp[ME] = { answer: 'yes', adults: d.adults, kidsN: kids.length, kids: kids.join(', '), note: d.note || '' };
+      if (!kids.length && o.rides[ME] && o.rides[ME].role === 'need') delete o.rides[ME];
+      return done(o);
+    },
+    occasionWithdraw: (id) => { const o = find(id); delete o.resp[ME]; delete o.rides[ME]; o.tasks.forEach((t) => { t.claim = t.claim.filter((u) => u !== ME); }); return done(o); },
+    occasionClaim: (id, tid) => {
+      const t = find(id).tasks.find((x) => x.id === +tid);
+      if (t.claim.includes(ME)) t.claim = t.claim.filter((u) => u !== ME);
+      else if (t.slots && t.claim.length >= t.slots) return Promise.reject(new Error('Diese Aufgabe ist schon vergeben.'));
+      else t.claim.push(ME);
+      return done(find(id));
+    },
+    occasionRide: (id, d) => {
+      const o = find(id);
+      if (!o.resp[ME] || o.resp[ME].answer !== 'yes') return Promise.reject(new Error('Bitte meldet euch zuerst mit „Wir kommen“ an.'));
+      if (d.role !== 'offer' && !o.resp[ME].kidsN) return Promise.reject(new Error('Bitte gebt zuerst bei der Anmeldung an, welche Kinder mitkommen.'));
+      if (o.rides[ME] && o.rides[ME].role === 'offer' && d.role !== 'offer') release(o, ME);
+      const keep = o.rides[ME] && o.rides[ME].role === 'need' && d.role === 'need' ? o.rides[ME].with : null;
+      o.rides[ME] = { role: d.role, seats: d.role === 'offer' ? Math.max(1, Math.min(8, d.seats)) : 0, with: keep, note: d.note || '' };
+      return done(o);
+    },
+    occasionRideRemove: (id) => { const o = find(id); if (o.rides[ME] && o.rides[ME].role === 'offer') release(o, ME); delete o.rides[ME]; return done(o); },
+    occasionJoin: (id, driver, passenger = '') => {
+      const o = find(id), p = passenger || ME;
+      if (!o.rides[p] || o.rides[p].role !== 'need') return Promise.reject(new Error('Diese Familie sucht keinen Platz.'));
+      if (driver) {
+        const car = o.rides[driver];
+        const used = Object.entries(o.rides).filter(([u, x]) => x.with === driver && u !== p).reduce((n, [u]) => n + kidsOf(o, u), 0);
+        if (used + kidsOf(o, p) > car.seats) return Promise.reject(new Error('In diesem Auto ist nicht mehr genug Platz.'));
+      }
+      o.rides[p].with = driver || null;
+      return done(o);
     },
   };
 }
