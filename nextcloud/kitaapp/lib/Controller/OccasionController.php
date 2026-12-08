@@ -34,7 +34,9 @@ class OccasionController extends Controller {
 
 	#[NoAdminRequired]
 	public function create(string $title, string $kind, string $day, string $time = '', string $place = '', string $info = '', bool $withKids = true, bool $useTasks = false, bool $useRides = false, array $tasks = []): DataResponse {
-		return $this->guard(fn () => ['id' => $this->occasions->save($this->userSession->getUser(), null, compact('title', 'kind', 'day', 'time', 'place', 'info', 'withKids', 'useTasks', 'useRides', 'tasks'))]);
+		return $this->guard(function () use ($title, $kind, $day, $time, $place, $info, $withKids, $useTasks, $useRides, $tasks) {
+			return ['id' => $this->occasions->save($this->userSession->getUser(), null, compact('title', 'kind', 'day', 'time', 'place', 'info', 'withKids', 'useTasks', 'useRides', 'tasks'))];
+		});
 	}
 
 	#[NoAdminRequired]
