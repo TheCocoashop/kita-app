@@ -677,7 +677,12 @@ const occShort = (o) => fmtDate(localDate(o.day, '12:00'), { weekday: 'short', d
 const occAnswer = (a) => (a === 'yes' ? '<span class="pill ok">angemeldet</span>' : a === 'no' ? '<span class="pill off">abgesagt</span>' : '<span class="pill">offen</span>');
 
 function occasionsCard(st) {
-  if (!st.enabled || !st.upcoming.length) return '';
+  if (!st.enabled) return '';
+  if (!st.upcoming.length) {
+    return st.canCreate ? `<a class="card" href="#/anlaesse"><h3>📅 Anlässe</h3>
+    <div class="meta">Noch kein Anlass. Ausflug, Fest oder Elternabend anlegen.</div>
+    <span class="more">Anlässe öffnen ›</span></a>` : '';
+  }
   const next = st.upcoming.slice(0, 2);
   const todo = next.some((o) => !o.answer);
   return `<a class="card ${todo ? 'highlight' : ''}" href="#/anlaesse">

@@ -3,6 +3,12 @@
 // nextcloud/kitaapp/appinfo/info.xml angleichen.
 const RELEASES = [
   {
+    version: '2.1.1', date: '2026-12-08',
+    notes: [
+      'Anlässe: Wer Anlässe anlegen darf, sieht die Karte auf der Startseite auch dann, wenn noch kein Anlass eingetragen ist.',
+    ],
+  },
+  {
     version: '2.1.0', date: '2026-12-07',
     notes: [
       'Neu: Anlässe. Ausflüge, Feste, Elternabende und Arbeitseinsätze gibt es jetzt an einem Ort: zurückmelden, Aufgaben übernehmen und Mitfahrgelegenheiten finden.',
