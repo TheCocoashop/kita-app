@@ -114,9 +114,7 @@ async function viewStart() {
 
     ${absenceCard(abs)}
 
-    ${occasionsCard(occInfo)}
-
-    ${ideasCard(ideasInfo)}
+    ${occInfo.enabled && occInfo.upcoming && occInfo.upcoming.length ? occasionsCard(occInfo) : ''}
 
     ${installCard()}
 
@@ -148,6 +146,10 @@ async function viewStart() {
       <a class="more" href="#/umfragen">Alle Umfragen ›</a>` : ''}
 
     ${tb ? tagebuchCard(tb) : ''}
+
+    ${occInfo.enabled && !(occInfo.upcoming && occInfo.upcoming.length) ? occasionsCard(occInfo) : ''}
+
+    ${ideasCard(ideasInfo)}
 
     ${canDiary ? '<a class="btn secondary add" href="#/rueckblick" style="margin-top:18px">📔 Wochenrückblick schreiben</a>' : ''}
     ${ankState.canPost ? `<a class="btn secondary add" href="#/meldungen" style="margin-top:${canDiary ? 8 : 18}px">📣 Meldungen für die Startseite</a>` : ''}

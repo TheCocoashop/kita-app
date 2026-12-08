@@ -3,9 +3,9 @@
 // nextcloud/kitaapp/appinfo/info.xml angleichen.
 const RELEASES = [
   {
-    version: '2.1.2', date: '2026-12-08',
+    version: '2.1.3', date: '2026-12-08',
     notes: [
-      'Anlässe: Wer Anlässe anlegen darf, sieht die Karte auf der Startseite auch ohne Anlass. Das Anlegen eines neuen Anlasses funktioniert jetzt.',
+      'Startseite: Karten ohne aktuellen Inhalt (zum Beispiel Ideen) stehen jetzt ganz unten, damit oben zuerst das Aktuelle steht.',
     ],
   },
   {
