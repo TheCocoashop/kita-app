@@ -3,6 +3,12 @@
 // nextcloud/kitaapp/appinfo/info.xml angleichen.
 const RELEASES = [
   {
+    version: '2.1.4', date: '2026-12-12',
+    notes: [
+      'Termine: Wer am Wochenende putzt und die Zeit einträgt, bekommt eine Meldung, wenn der Wald zu dieser Zeit schon belegt ist (Waldnutzung oder Putzzeit einer anderen Familie).',
+    ],
+  },
+  {
     version: '2.1.3', date: '2026-12-08',
     notes: [
       'Startseite: Karten ohne aktuellen Inhalt (zum Beispiel Ideen) stehen jetzt ganz unten, damit oben zuerst das Aktuelle steht.',

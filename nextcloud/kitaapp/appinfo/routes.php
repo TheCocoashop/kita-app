@@ -6,6 +6,7 @@ return [
 	'routes' => [
 		['name' => 'page#index', 'url' => '/', 'verb' => 'GET'],
 		['name' => 'page#manifest', 'url' => '/manifest.webmanifest', 'verb' => 'GET'],
+		['name' => 'forest#check', 'url' => '/api/forest/check', 'verb' => 'GET'],
 		['name' => 'putz#state', 'url' => '/api/putz', 'verb' => 'GET'],
 		['name' => 'putz#create', 'url' => '/api/putz/swap', 'verb' => 'POST'],
 		['name' => 'putz#respond', 'url' => '/api/putz/swap/{id}/{antwort}', 'verb' => 'POST'],

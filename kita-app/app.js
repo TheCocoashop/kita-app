@@ -1226,6 +1226,22 @@ document.addEventListener('keydown', (ev) => {
   if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('.event.has-more > .row')) { ev.preventDefault(); ev.target.click(); }
 });
 
+// „Wald belegt“: Putzzeiten und Waldnutzung dürfen sich nicht überschneiden (prüft der Server, auch für Kalender, die man selbst nicht sieht)
+async function forestBlocked(title, calendarName, allDay, start, end, uid = '') {
+  if (!/putz|wald/i.test(`${title} ${calendarName || ''}`)) return false;
+  const to = end || new Date(start.getTime() + (allDay ? 864e5 : 3600e3));
+  let res;
+  try { res = await api.forestCheck(start, to, uid); } catch (e) { console.warn('Wald-Prüfung nicht möglich', e); return false; }
+  if (!res.conflicts.length) return false;
+  const t = (c) => {
+    const d = new Date(c.start), e = new Date(c.end);
+    const hm = (x) => x.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    return `${c.title} (${fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${hm(d)} bis ${hm(e)} Uhr)`;
+  };
+  alert(`Zu dieser Zeit ist der Wald schon belegt:\n\n${res.conflicts.map(t).join('\n')}\n\nBitte wähle eine andere Zeit.`);
+  return true;
+}
+
 async function viewNeuerTermin() {
   show('Neuer Termin', '<p class="empty">Lädt …</p>');
   const calendars = await api.calendars();
@@ -1269,6 +1285,7 @@ async function viewNeuerTermin() {
     const start = localDate(f.date, allDay ? '00:00' : f.from);
     let end = allDay ? (f.until && f.until > f.date ? localDate(f.until, '00:00') : null) : localDate(f.date, f.to);
     if (!allDay && end <= start) return alert('Das Ende muss nach dem Beginn liegen.');
+    if (await forestBlocked(f.title, calendars.find((c) => c.id === f.calendar)?.name, allDay, start, end)) return;
     await submitting(form, () => api.addEvent({
       calendar: f.calendar, title: f.title.trim(), allDay, start, end,
       location: f.location.trim(), description: f.description.trim(),
@@ -1319,6 +1336,7 @@ async function viewTerminBearbeiten(uid) {
     const start = localDate(f.date, allDay ? '00:00' : f.from);
     const stop = allDay ? (f.until && f.until > f.date ? localDate(f.until, '00:00') : null) : localDate(f.date, f.to);
     if (!allDay && stop <= start) return alert('Das Ende muss nach dem Beginn liegen.');
+    if (await forestBlocked(f.title, ev.calendar, allDay, start, stop, ev.uid)) return;
     await submitting(form, () => api.updateEvent(ev.href, {
       title: f.title.trim(), allDay, start, end: stop,
       location: f.location.trim(), description: f.description.trim(),
