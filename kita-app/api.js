@@ -120,6 +120,12 @@ function demoApi(D) {
       if (answer === 'maybe') o.maybe = (o.maybe || 0) + 1;
       return wait(demoPoll(p));
     },
+    setPollOpen: (id, open) => {
+      const p = D.polls.find((p) => String(p.id) === String(id));
+      p.open = open;
+      if (open) p.ends = null;
+      return wait(demoPoll(p));
+    },
     calendars: () => wait(D.calendars),
     addEvent: (ev) => {
       D.events.push({ title: ev.title, start: ev.start, end: ev.end, allDay: ev.allDay, location: ev.location });
@@ -136,8 +142,8 @@ function demoApi(D) {
     createPoll: ({ title, description, options, multi, ends, dates, allowMaybe, allowProposals }) => {
       const id = Math.max(0, ...D.polls.map((p) => p.id)) + 1;
       D.polls.unshift(dates
-        ? { id, title, description, isDate: true, allowMaybe, open: true, ends, options: dates.map((d) => ({ start: d.start, end: d.end, votes: 0, maybe: 0 })) }
-        : { id, title, description, multi, allowProposals, open: true, ends, options: options.map((text) => ({ text, votes: 0 })) });
+        ? { id, title, description, own: true, isDate: true, allowMaybe, open: true, ends, options: dates.map((d) => ({ start: d.start, end: d.end, votes: 0, maybe: 0 })) }
+        : { id, title, description, own: true, multi, allowProposals, open: true, ends, options: options.map((text) => ({ text, votes: 0 })) });
       return wait(id);
     },
     contacts: () => wait(D.contacts.map(toContact)),
@@ -575,6 +581,7 @@ function nextcloudApi(cfg) {
       voted: options ? opts.some((o) => o.myAnswer) : Number(p.currentUserStatus?.countVotes ?? 0) > 0,
       open: !expired && !archived,
       archived,
+      own: (p.owner?.userId ?? p.owner?.id) === cfg.uid,
       ends: expire > 0 ? new Date(expire * 1000) : null,
       options: opts,
       mine: opts.map((o, i) => (o.myAnswer === 'yes' ? i : -1)).filter((i) => i >= 0),
@@ -810,6 +817,11 @@ function nextcloudApi(cfg) {
     async answer(id, idx, answer) {
       const p = await this.poll(id);
       await setVote(p.options[idx].id, answer);
+      return this.poll(id);
+    },
+    // Beenden und wieder öffnen; die Polls-App erlaubt das nur, wer die Umfrage bearbeiten darf
+    async setPollOpen(id, open) {
+      await polls(`/poll/${id}/${open ? 'reopen' : 'close'}`, { method: 'PUT' });
       return this.poll(id);
     },
     // options: Texte, bei dates: [{ start: Date, end: Date }] (ganztägig: 0:00 bis 0:00 des Folgetags)

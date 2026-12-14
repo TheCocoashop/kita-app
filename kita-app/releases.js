@@ -3,6 +3,12 @@
 // nextcloud/kitaapp/appinfo/info.xml angleichen.
 const RELEASES = [
   {
+    version: '2.1.5', date: '2026-12-14',
+    notes: [
+      'Umfragen: Wer eine Umfrage erstellt hat, kann sie jetzt in der App beenden und auch wieder öffnen.',
+    ],
+  },
+  {
     version: '2.1.4', date: '2026-12-12',
     notes: [
       'Termine: Wer am Wochenende putzt und die Zeit einträgt, bekommt eine Meldung, wenn der Wald zu dieser Zeit schon belegt ist (Waldnutzung oder Putzzeit einer anderen Familie).',

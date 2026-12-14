@@ -1688,6 +1688,22 @@ async function viewUmfrage(id) {
         prompt('Text kopieren:', text);
       }
     });
+    addClose();
+  };
+  // Nur wer die Umfrage erstellt hat, kann sie beenden und wieder öffnen
+  const addClose = () => {
+    if (!p.own || p.archived) return;
+    $view.insertAdjacentHTML('beforeend', `<button class="btn secondary" id="close-poll" style="margin-top:12px">${p.open ? 'Umfrage beenden' : 'Umfrage wieder öffnen'}</button>`);
+    document.getElementById('close-poll').addEventListener('click', async () => {
+      const open = !p.open;
+      if (busy || !confirm(open
+        ? 'Umfrage wieder öffnen? Dann kann wieder abgestimmt werden, ein früheres Enddatum entfällt.'
+        : 'Umfrage beenden? Danach kann niemand mehr abstimmen. Die Stimmen bleiben erhalten.')) return;
+      busy = true;
+      try { p = await api.setPollOpen(p.id, open); } catch (e) { alert(open ? 'Die Umfrage konnte nicht geöffnet werden.' : 'Die Umfrage konnte nicht beendet werden.'); }
+      busy = false;
+      draw();
+    });
   };
   const draw = () => {
     if (p.isDate) { drawDates(); trackWho(); return addShare(); }
